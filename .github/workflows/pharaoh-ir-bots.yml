@@ -19,8 +19,10 @@ jobs:
         include:
           - platform: soroush
             secret: PHARAOH_TOKEN_SOROUSH
+            admin_secret: PHARAOH_ADMIN_CHAT_ID_SOROUSH
           - platform: bale
             secret: PHARAOH_TOKEN_BALE
+            admin_secret: PHARAOH_ADMIN_CHAT_ID_BALE
     concurrency:
       group: pharaoh-${{ matrix.platform }}
       cancel-in-progress: false
@@ -33,4 +35,5 @@ jobs:
       - name: Run bot
         env:
           PHARAOH_TOKEN: ${{ secrets[matrix.secret] }}
+          PHARAOH_ADMIN_CHAT_ID: ${{ secrets[matrix.admin_secret] }}
         run: python bot.py --platform ${{ matrix.platform }} --max-hours 5.7
