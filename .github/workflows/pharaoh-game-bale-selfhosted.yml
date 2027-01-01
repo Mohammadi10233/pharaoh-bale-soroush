@@ -1,0 +1,57 @@
+name: Pharaoh Game (Bale - self-hosted runner in Iran)
+
+# API بله از بیرون ایران ۵۰۳ می‌دهد؛ این ورک‌فلو روی رانرِ self-hosted با لیبل‌های
+# [self-hosted, iran] اجرا می‌شود — یعنی یک ماشین داخل ایران (سرور/PC/Termux)
+# که اکشن‌رانر گیت‌هاب رویش نصب باشد. راهنما در README.
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  game-bale:
+    name: pharaoh-game-bale
+    runs-on: [self-hosted, iran]
+    timeout-minutes: 350
+    concurrency:
+      group: pharaoh-game-bale
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r game/requirements.txt
+      - name: Restore game database
+        working-directory: game
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          DB_PASS: ${{ secrets.DB_PASS }}
+          DB_TAG: runtime-db-bale
+        run: python deploy/db_sync.py restore
+      - name: Run game (polling mode)
+        working-directory: game
+        env:
+          BOT_TOKEN: ${{ secrets.PHARAOH_TOKEN_BALE }}
+          PHARAOH_PLATFORM: bale
+          PHARAOH_MAX_HOURS: "5.6"
+          PYTHONPATH: ${{ github.workspace }}
+          PORT: "7860"
+        run: |
+          python bot.py &
+          BOT_PID=$!
+          sleep 45
+          curl -sS -X POST http://127.0.0.1:7860/internal/mode -H 'Content-Type: application/json' -d '{"mode":"polling"}' || echo "mode switch skipped"
+          wait $BOT_PID
+      - name: Snapshot game database
+        if: always()
+        working-directory: game
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          DB_PASS: ${{ secrets.DB_PASS }}
+          DB_TAG: runtime-db-bale
+        run: python deploy/db_sync.py snapshot

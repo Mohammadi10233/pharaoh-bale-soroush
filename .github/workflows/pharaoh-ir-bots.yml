@@ -1,4 +1,4 @@
-name: Pharaoh IR Bots
+name: Pharaoh Game (Soroush)
 
 on:
   schedule:
@@ -6,34 +6,46 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
-  bot:
-    name: pharaoh-${{ matrix.platform }}
+  game-soroush:
+    name: pharaoh-game-soroush
     runs-on: ubuntu-latest
     timeout-minutes: 350
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: soroush
-            secret: PHARAOH_TOKEN_SOROUSH
-            admin_secret: PHARAOH_ADMIN_CHAT_ID_SOROUSH
-          - platform: bale
-            secret: PHARAOH_TOKEN_BALE
-            admin_secret: PHARAOH_ADMIN_CHAT_ID_BALE
     concurrency:
-      group: pharaoh-${{ matrix.platform }}
+      group: pharaoh-game-soroush
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -r requirements.txt
-      - name: Run bot
+      - run: pip install -r game/requirements.txt
+      - name: Restore game database
+        working-directory: game
         env:
-          PHARAOH_TOKEN: ${{ secrets[matrix.secret] }}
-          PHARAOH_ADMIN_CHAT_ID: ${{ secrets[matrix.admin_secret] }}
-        run: python bot.py --platform ${{ matrix.platform }} --max-hours 5.7
+          GITHUB_TOKEN: ${{ github.token }}
+          DB_PASS: ${{ secrets.DB_PASS }}
+        run: python deploy/db_sync.py restore
+      - name: Run game (polling mode)
+        working-directory: game
+        env:
+          BOT_TOKEN: ${{ secrets.PHARAOH_TOKEN_SOROUSH }}
+          PHARAOH_PLATFORM: soroush
+          PHARAOH_MAX_HOURS: "5.6"
+          PYTHONPATH: ${{ github.workspace }}
+          PORT: "7860"
+        run: |
+          python bot.py &
+          BOT_PID=$!
+          sleep 45
+          curl -sS -X POST http://127.0.0.1:7860/internal/mode -H 'Content-Type: application/json' -d '{"mode":"polling"}' || echo "mode switch skipped"
+          wait $BOT_PID
+      - name: Snapshot game database
+        if: always()
+        working-directory: game
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          DB_PASS: ${{ secrets.DB_PASS }}
+        run: python deploy/db_sync.py snapshot

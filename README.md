@@ -1,81 +1,86 @@
 # فرعون روی بله و سروش‌پلاس (Pharaoh Multi-Bot)
 
-یک کدبیس برای اجرای ربات «فرعون» روی پیام‌رسان‌های ایرانی **بله** و **سروش‌پلاس**.
-هر دو پلتفرم API سازگار با تلگرام ارائه می‌دهند؛ این پروژه بدون کتابخانهٔ تلگرام و فقط با `requests` مستقیم به آن‌ها وصل می‌شود — پس اگر روزی دسترسی به تلگرام سخت شد، معبد همچنان روشن است.
+**کل بازی «امپراطوری مصر فرعونیان» روی پیام‌رسان‌های ایرانی** — با یک لایهٔ سازگاری (شیم) که کد اصلی بازی را بدون بازنویسی روی API سازگار با تلگرام در سروش‌پلاس و بله اجرا می‌کند.
 
-## وضعیت بررسی (زنده)
+## معماری
 
-| پلتفرم | getMe | getUpdates | دکمهٔ شیشه‌ای (callback) |
-|---|---|---|---|
-| سروش‌پلاس (`api.splus.ir`) | تأییدشده — ربات @Pharaohbot | تأییدشده | نامشخص — پیش‌فرض خاموش (با `PHARAOH_CALLBACKS_SOROUSH=1` روشن می‌شود) |
-| بله (`api.bale.ai`) | از محیط بیرون از ایران و از سرورهای گیت‌هاب ۵۰۳ می‌دهد؛ با سرور ایرانی تست کنید | طبق مستندات رسمی پشتیبانی می‌شود | طبق مستندات رسمی پشتیبانی می‌شود — پیش‌فرض روشن |
-
-## امکانات نسخهٔ ۱
-
-- خوش‌آمدگویی با متن رسمی: «به معبد خوش آمدی [اسم کاربر]»
-- `/help`، `/support` (ارسال واقعی پیام به ادمین)، `/id`، `/ping`
-- polling مقاوم: تلاش مجدد خودکار، تأیید آفست هنگام خروج (پیام‌ها تکرار نمی‌شوند)، خروج تمیز با SIGTERM
-- دو روش روشنِ دائمی: systemd روی سرور، یا GitHub Actions (رایگان)
-
-## اجرای محلی (تست)
-
-```bash
-cd pharaoh-multi-bot
-cp .env.example .env        # توکن‌ها را در .env بگذارید
-python3 -m pip install -r requirements.txt
-python3 bot.py --platform soroush
+```
+telegram/          شیمِ python-telegram-bot 22 — فقط زیرمجموعه‌ای که بازی استفاده می‌کند
+game/              کد اصلی بازی (بدون تغییر در منطق) + requirements سبک‌شده
+bot.py             باتِ سبکِ پشتیبان (۵ دستور) — اگر روزی خواستی بدون بازی اجرا کنی
+deploy/            سرویس‌های systemd برای هر پلتفرم
+.github/workflows/ اجرای دائمی روی GitHub Actions
 ```
 
-## روش ۱ — سرور با systemd (پایدارترین)
+شیم (`telegram/`) همان شیءهای `Update/Message/User/Chat/CallbackQuery`، کیبوردها، `Application`، `Updater`، `JobQueue`، هندلرها و فیلترهای PTB را پیاده می‌کند؛ اما به‌جای api.telegram.org با `api.splus.ir` (سروش‌پلاس) یا `api.bale.ai` (بله) حرف می‌زند. اگر پلتفرمی `parse_mode` یا `reply_markup` را نشناسد، پیام به‌صورت خودکار بدون آن‌ها دوباره ارسال می‌شود تا هیچ پیامی گم نشود.
+
+## وضعیت (تست زنده)
+
+| پلتفرم | وضعیت |
+|---|---|
+| سروش‌پلاس | `getMe` و `getUpdates` تأییدشده (ربات @Pharaohbot)؛ بازی کامل روی GitHub Actions در حال اجراست |
+| بله | API بله از بیرون ایران (حتی سرورهای گیت‌هاب) ۵۰۳ می‌دهد؛ برای بله رانرِ self-hosted داخل ایران لازم است — فایل `.github/workflows/pharaoh-game-bale-selfhosted.yml` آماده است |
+
+## اجرای دائمی
+
+### روش ۱ — GitHub Actions (فعال)
+
+ورک‌فلوی `Pharaoh Game (Soroush)` هر ۵ دقیقه یک اجرای ۵٫۶ ساعته را زنجیر می‌کند. سِکرت‌های لازم در Settings ← Secrets:
+
+| Secret | توضیح |
+|---|---|
+| `PHARAOH_TOKEN_SOROUSH` | توکن بات سروش‌پلاس |
+| `PHARAOH_TOKEN_BALE` | توکن بات بله |
+| `DB_PASS` | رمز اسنپ‌شات دیتابیس — **عوضش نکن** وگرنه اسنپ‌شات‌های قبلی ناخوانا می‌شوند |
+
+دیتابیس بازی با `deploy/db_sync.py` (داخل `game/`) رمزنگاری شده (AES-256) و در Releaseای با تگ `runtime-db` نگه داشته می‌شود؛ هر اجرا اول restore و آخر snapshot می‌زند. برای اجرای فوری: Actions ← Pharaoh Game (Soroush) ← Run workflow.
+
+### روش ۲ — بله با رانرِ self-hosted داخل ایران
+
+1. یک ماشین داخل ایران (سرور یا حتی PC شخصی) آماده کن
+2. در گیت‌هاب: Settings ← Actions ← Runners ← New self-hosted runner ← سیستم‌عامل را انتخاب کن و سه دستور نشان‌داده‌شده را روی ماشین اجرا کن (دانلود، config با توکن، اجرای `run.sh`)
+3. هنگام config، لیبل `iran` را اضافه کن (دستور: `./config.sh --url https://github.com/Mohammadi10233/pharaoh-bale-soroush --token XXX --labels iran`)
+4. همین! ورک‌فلوی `Pharaoh Game (Bale)` خودش روی آن ماشین اجرا می‌شود
+
+### روش ۳ — سرور اختصاصی با systemd
 
 ```bash
-# ۱) پروژه را روی سرور بریزید
-scp -r pharaoh-multi-bot user@server:/opt/
-
-# ۲) روی سرور
 sudo useradd -r -s /usr/sbin/nologin pharaoh || true
+sudo mkdir -p /opt && sudo cp -r pharaoh-multi-bot /opt/
 sudo chown -R pharaoh:pharaoh /opt/pharaoh-multi-bot
-sudo apt update && sudo apt install -y python3-requests
-
-# ۳) توکن‌ها
-sudo cp /opt/pharaoh-multi-bot/.env.example /opt/pharaoh-multi-bot/.env
-sudo nano /opt/pharaoh-multi-bot/.env     # دو توکن + شناسهٔ چت ادمین
-
-# ۴) سرویس‌ها
-sudo cp /opt/pharaoh-multi-bot/deploy/pharaoh-soroush.service /etc/systemd/system/
-sudo cp /opt/pharaoh-multi-bot/deploy/pharaoh-bale.service /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now pharaoh-soroush pharaoh-bale
-
-# وضعیت و لاگ
-sudo systemctl status pharaoh-soroush
-journalctl -u pharaoh-soroush -f
+sudo apt update && sudo apt install -y python3-pip && sudo -u pharaoh python3 -m pip install -r /opt/pharaoh-multi-bot/game/requirements.txt
+sudo -u pharaoh sh -c 'cd /opt/pharaoh-multi-bot/game && python deploy/db_sync.py restore'   # نیاز به GITHUB_TOKEN/DB_PASS
+# سرویس‌ها با ExecStartِ زیر (فایل‌های deploy/ را ویرایش کن):
+#   cd /opt/pharaoh-multi-bot/game && PYTHONPATH=/opt/pharaoh-multi-bot BOT_TOKEN=... PHARAOH_PLATFORM=soroush python bot.py
+sudo systemctl daemon-reload && sudo systemctl enable --now pharaoh-soroush
 ```
 
-## روش ۲ — GitHub Actions (رایگان، بدون سرور)
+## محدودیت‌های پلتفرم (مهم)
 
-1. توکن‌ها را در Secrets مخزن بگذارید: `PHARAOH_TOKEN_SOROUSH` و `PHARAOH_TOKEN_BALE`
-2. مخزن باید **Public** باشد تا دقیقه‌های Actions رایگان بماند (مثل مخزن Xma)
-3. ورک‌فلوی `.github/workflows/pharaoh-ir-bots.yml` هر ۵ دقیقه یک اجرای ۵٫۷ ساعته را زنجیر می‌کند؛ یعنی بات عملاً همیشه روشن است
-4. برای اجرای فوری: Actions ← Pharaoh IR Bots ← Run workflow
-
-نکته: API بله از سرورهای گیت‌هاب هم ۵۰۳ می‌دهد (تست‌شده)؛ پس بله را حتماً با روش systemd روی سرور ایرانی بالا بیاورید. سروش‌پلاس روی Actions بدون مشکل اجرا می‌شود (تست زنده).
+- دکمه‌های «مینی‌اپ تلگرام» (web_app) روی این پلتفرم‌ها کار نمی‌کنند و به دکمهٔ متنی تبدیل می‌شوند؛ مینی‌اپ بعداً با برنامک سروش‌پلاس جداگانه انتقال می‌یابد.
+- جایزهٔ عضویت در کانال تلگرام و لینک‌های دعوت `t.me` مخصوص تلگرام‌اند و روی سروش/بله بی‌اثرند.
+- `getChatHistory` پشتیبانی نمی‌شود؛ استیکرها در صورت خطا بی‌صدا رد می‌شوند.
+- شناسهٔ ادمین روی هر پلتفرم متفاوت است: با `ADMIN_ID` (متغیر محیطی) و شناسهٔ خودت در همان پیام‌رسان تنظیم شود.
 
 ## امنیت
 
 - توکن‌ها فقط در Secrets یا `.env` محلی — هرگز داخل کد یا گیت
-- `.env` در `.gitignore` است
-- اگر توکنی در جایی لو رفت، از پنل همان پلتفرم توکن جدید بگیرید و جایگزین کنید
+- اسنپ‌شات دیتابیس روی گیت‌هاب رمزنگاری‌شده است (با `DB_PASS`)
+- `.env` و فایل‌های دیتابیس در `.gitignore` هستند
 
-## نقشهٔ راه انتقال بازی
+## تست
 
-فایل [PORTING_FA.md](PORTING_FA.md) فازبندی کامل انتقال امپراطوری فرعون (پروفایل، اقتصاد، منوها، مینی‌اپ) را توضیح می‌دهد.
+```bash
+python3 tests/smoke_test.py     # باتِ سبک — ۷ تست
+python3 tests/game_smoke.py     # شیم + کل بازی — ۱۳ تست (ایمپورت ۶۲ ماژول، مسیریابی، JobQueue، cmd_start واقعی، fallback)
+```
 
 ## عیب‌یابی
 
 | خطا | معنی |
 |---|---|
-| 401 / Unauthorized | توکن اشتباه است |
-| 503 از بله | API بله از IP خارجی ایران جواب نمی‌دهد؛ با سرور ایرانی تست کنید |
-| 409 Conflict | نمونهٔ دیگری از همین بات در حال polling است؛ آن را خاموش کنید |
-| exit در اولین اتصال | توکن تنظیم نشده یا اینترنت سرور قطع است |
+| 401 | توکن اشتباه |
+| 503 از بله | از IP خارجی ایران؛ رانر داخل ایران لازم است |
+| 409 Conflict | نمونهٔ دیگری از همین بات در حال polling است |
+| `INVALID TOKEN` در لاق Actions | سِکرِت `PHARAOH_TOKEN_SOROUSH` را چک کن |
+| دیتابیس خالی بعد از اجرا | `DB_PASS` عوض شده؛ اسنپ‌شات قبلی با رمز قبلی است |
