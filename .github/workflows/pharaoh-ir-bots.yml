@@ -36,6 +36,7 @@ jobs:
           PHARAOH_MAX_HOURS: "5.6"
           PYTHONPATH: ${{ github.workspace }}
           PORT: "7860"
+          ADMIN_ID: ${{ secrets.ADMIN_ID_SOROUSH }}
         run: |
           python bot.py &
           BOT_PID=$!

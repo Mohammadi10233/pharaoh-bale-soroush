@@ -3,7 +3,7 @@ import os
 
 # V125: طبق خواسته‌ی مالک، توکن مستقیم داخل همین فایل نگه داشته میشه.
 BOT_TOKEN = "8613240571:AAEG7pLUPYttdTbIOiaTXMtYn2TJTZlEDx0"
-ADMIN_ID = int(os.environ.get("ADMIN_ID", "8221980557"))
+ADMIN_ID = int(os.environ.get("ADMIN_ID") or 8221980557)
 
 # V106: کانال بات
 CHANNEL_URL = "https://t.me/Pharaohspro"
