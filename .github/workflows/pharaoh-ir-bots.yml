@@ -1,0 +1,36 @@
+name: Pharaoh IR Bots
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bot:
+    name: pharaoh-${{ matrix.platform }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: soroush
+            secret: PHARAOH_TOKEN_SOROUSH
+          - platform: bale
+            secret: PHARAOH_TOKEN_BALE
+    concurrency:
+      group: pharaoh-${{ matrix.platform }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Run bot
+        env:
+          PHARAOH_TOKEN: ${{ secrets[matrix.secret] }}
+        run: python bot.py --platform ${{ matrix.platform }} --max-hours 5.7

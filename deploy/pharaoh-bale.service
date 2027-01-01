@@ -1,0 +1,19 @@
+[Unit]
+Description=Pharaoh Bot - Bale
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=pharaoh
+Group=pharaoh
+WorkingDirectory=/opt/pharaoh-multi-bot
+EnvironmentFile=/opt/pharaoh-multi-bot/.env
+ExecStart=/usr/bin/python3 /opt/pharaoh-multi-bot/bot.py --platform bale
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
